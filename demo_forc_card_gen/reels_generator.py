@@ -22,6 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urljoin
 
 import requests
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
@@ -313,7 +314,7 @@ class ReelsGenerator:
 
 
 def fetch_articles_from_api(limit=20, excluded_sources=None):
-    url = f"{API_BASE_URL}{NEWS_ENDPOINT}"
+    url = urljoin(API_BASE_URL, NEWS_ENDPOINT)
     excluded = {s.strip().lower() for s in (excluded_sources or ["কালবেলা", "kalbela"]) if s.strip()}
     collected = []
     next_url = url
@@ -335,7 +336,8 @@ def fetch_articles_from_api(limit=20, excluded_sources=None):
             collected.append(item)
             if len(collected) >= limit:
                 break
-        next_url = data.get("next") if isinstance(data, dict) else None
+        next_raw = data.get("next") if isinstance(data, dict) else None
+        next_url = urljoin(API_BASE_URL, next_raw) if next_raw else None
 
     return collected[:limit]
 
