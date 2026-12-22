@@ -83,3 +83,25 @@ The cron `0 * * * *` runs at the start of every hour in UTC. GitHub Actions cron
 - If an execution fails after Telegram accepts a message but before GitHub saves the state, the same item may be sent again on the next run. For stronger exactly-once behavior, use a small external database or a Telegram-posted marker stored by the source API.
 - GitHub scheduled workflows can be delayed and may be disabled for inactive public repositories. Check the Actions tab periodically.
 - Telegram photo captions have a 1,024-character limit. The script shortens descriptions to fit.
+
+## Top 20 Reels
+
+`publish_reels.py` renders a 1080x1920 motion-graphics Reel every 6 hours (`.github/workflows/publish-reels.yml`).
+
+| File in `demo_forc_card_gen/` | Role |
+| --- | --- |
+| `reels_scene.html` | Design and animation. Every frame is a pure function of time |
+| `reels_audio.py` | Synthesized music and sound effects, timed to the cuts |
+| `reels_generator.py` | Fetches stories, renders frames in Chrome, encodes with FFmpeg |
+
+Preview locally:
+
+```bash
+pip install -r requirements-reels.txt
+python demo_forc_card_gen/reels_generator.py --output preview.mp4
+python demo_forc_card_gen/reels_generator.py --output frames/x.mp4 --stills 0,3.4,6.9   # single frames only
+```
+
+On GitHub, run the workflow with **dry_run** ticked and download the `reels-preview` artifact; nothing is posted.
+
+Optional settings: `REELS_FPS` (30 or 60), `REELS_WORKERS`, `REELS_MUSIC_PATH` (your own licensed track instead of the built-in score).

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<!--
+  Khobornama Reels scene (1080x1920).
+  Nothing here runs on a clock: window.seek(t) draws the exact state at t seconds, so every
+  frame is reproducible however slow the machine is. reels_generator.py calls it per frame.
+-->
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anek'; src: url('__FONT_URL__'); font-weight: 100 800; font-stretch: 75% 125%; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #07080d; }
+body { font-family: 'Anek', 'Noto Sans Bengali', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+.abs { position: absolute; }
+.hide { display: none !important; }
+
+/* ambient backdrop: tiny pre-blurred copy of each photo, stretched */
+.amb { position: absolute; left: -140px; top: -140px; width: 1360px; height: 2200px; }
+#shade { position: absolute; inset: 0; background:
+  linear-gradient(180deg, rgba(5,6,11,.62) 0, rgba(5,6,11,.12) 24%, rgba(5,6,11,.12) 52%, rgba(5,6,11,.72) 100%); }
+
+/* glass */
+.glass { position: absolute; background: linear-gradient(155deg, rgba(255,255,255,.17), rgba(255,255,255,.05) 42%, rgba(255,255,255,.09)), rgba(14,16,26,.40);
+  backdrop-filter: blur(34px) saturate(185%) brightness(.80);
+  box-shadow: 0 34px 80px rgba(0,0,0,.42), 0 6px 18px rgba(0,0,0,.22), inset 0 -26px 50px rgba(255,255,255,.045), inset 0 16px 34px rgba(255,255,255,.06); }
+.glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; pointer-events: none;
+  background: conic-gradient(from var(--rim, 300deg), rgba(255,255,255,.95), rgba(255,255,255,.16) 17%, rgba(255,255,255,.07) 36%, rgba(255,255,255,.62) 52%, rgba(255,255,255,.12) 70%, rgba(255,255,255,.22) 86%, rgba(255,255,255,.95));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+
+/* photo */
+/* .tilt carries the 3D transform and has a transparent margin, so the edges stay anti-aliased while rotating */
+.tilt { position: absolute; left: 28px; top: 306px; width: 1024px; height: 862px; padding: 16px; background: rgba(0,0,0,.004); }
+.photo { position: relative; width: 992px; height: 830px; border-radius: 60px; overflow: hidden; background: #10121b; }
+.photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+.photo .edge { position: absolute; inset: 0; border-radius: 60px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.20), inset 0 2px 3px rgba(255,255,255,.4); }
+.photo .sheen { position: absolute; top: -20%; left: 0; width: 360px; height: 140%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.30), transparent); }
+.photo .dim { position: absolute; inset: 0; background: #05060b; }
+#photoShadow { position: absolute; left: 84px; top: 400px; width: 912px; height: 790px; border-radius: 80px; background: rgba(0,0,0,.55); filter: blur(46px); }
+#persp { position: absolute; inset: 0; perspective: 1900px; perspective-origin: 50% 38%; }
+
+/* island */
+#island { left: 50%; top: 150px; height: 104px; border-radius: 52px; overflow: hidden; }
+#island .in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 32px 0 16px; white-space: nowrap; }
+#island .l { display: flex; align-items: center; gap: 20px; }
+#island img { width: 72px; height: 72px; border-radius: 22px; }
+#island .bn { font-size: 42px; font-weight: 700; line-height: 1; padding-top: 6px; }
+#island .r { font-size: 30px; font-weight: 600; color: rgba(255,255,255,.86); padding-top: 5px; }
+
+#segs { left: 60px; top: 280px; width: 960px; height: 8px; display: flex; gap: 6px; }
+#segs i { flex: 1; border-radius: 4px; background: rgba(255,255,255,.26); overflow: hidden; position: relative; }
+#segs b { position: absolute; inset: 0; background: #fff; border-radius: 4px; transform-origin: 0 50%; }
+
+/* rank badge */
+#badge { left: 76px; top: 354px; width: 168px; height: 150px; border-radius: 48px; overflow: hidden; }
+#badge .d { position: absolute; left: 0; right: 0; top: 0; height: 150px; display: flex; align-items: center; justify-content: center; font-size: 104px; font-weight: 800; line-height: 1; padding-top: 14px; text-shadow: 0 3px 14px rgba(0,0,0,.35); }
+
+/* headline card */
+#card { left: 44px; top: 1056px; width: 992px; border-radius: 60px; overflow: hidden; }
+.copy { position: absolute; left: 48px; right: 48px; top: 40px; }
+.chips { display: flex; align-items: center; justify-content: space-between; height: 66px; margin-bottom: 26px; }
+.cat { display: flex; align-items: center; gap: 14px; height: 60px; padding: 5px 28px 0 24px; border-radius: 30px; background: #e5162a; font-size: 34px; font-weight: 700; line-height: 1; }
+.cat::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #fff; margin-top: -5px; }
+.src { height: 60px; padding: 0 24px; border-radius: 30px; background: rgba(255,255,255,.95); color: #12141c; display: flex; align-items: center; font-size: 30px; font-weight: 700; }
+.src img { max-height: 38px; max-width: 200px; object-fit: contain; }
+.head { font-weight: 700; line-height: 1.24; text-wrap: balance; text-shadow: 0 2px 16px rgba(0,0,0,.35); }
+.head span { display: inline-block; white-space: pre; }
+
+#site { left: 50%; top: 1700px; height: 68px; border-radius: 34px; padding: 6px 34px 0; font-size: 31px; font-weight: 600; line-height: 62px; white-space: nowrap; }
+#wipe { top: 300px; width: 150px; height: 874px; border-radius: 75px; }
+
+/* intro / outro */
+#wall { position: absolute; left: 50%; top: 50%; width: 1700px; height: 2700px; }
+#wall img { position: absolute; width: 400px; height: 300px; border-radius: 38px; object-fit: cover; object-position: 50% 28%; }
+#wallShade { position: absolute; inset: 0; background: radial-gradient(120% 75% at 50% 46%, rgba(6,7,13,.40), rgba(6,7,13,.86)); }
+#iCard { left: 90px; top: 470px; width: 900px; height: 900px; border-radius: 96px; }
+#iLogo, #oLogo { position: absolute; border-radius: 28%; box-shadow: 0 24px 60px rgba(229,22,42,.45), inset 0 0 0 2px rgba(255,255,255,.3); }
+.c { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; line-height: 1; }
+#flash { position: absolute; inset: 0; background: #fff; }
+#oCard { left: 90px; top: 440px; width: 900px; height: 960px; border-radius: 96px; }
+#follow { position: absolute; left: 190px; top: 726px; width: 520px; height: 128px; border-radius: 64px; background: #e5162a; font-size: 52px; font-weight: 700; overflow: hidden; }
+#follow div { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 9px; line-height: 1; }
+#follow .done { background: #fff; color: #12141c; }
+#ripple { position: absolute; border-radius: 50%; border: 5px solid #fff; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" color-interpolation-filters="sRGB">
+  <filter id="mb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur id="mbg" stdDeviation="0 0"/></filter>
+  <filter id="lensWipe" x="0" y="0" width="150" height="874" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
+    <feImage id="lensWipeMap" x="0" y="0" width="150" height="874" preserveAspectRatio="none" result="m"/>
+    <feDisplacementMap in="SourceGraphic" in2="m" scale="130" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div id="stage">
+  <div id="ambs"></div>
+  <div id="shade"></div>
+  <div id="main">
+    <div id="photoShadow"></div>
+    <div id="persp"></div>
+  </div>
+  <div id="wipe" class="glass"></div>
+  <div id="badge" class="glass"></div>
+  <div id="card" class="glass"></div>
+  <div id="site" class="glass"></div>
+  <div id="segs" class="abs"></div>
+  <div id="wallBox" class="abs" style="inset:0;overflow:hidden;perspective:1500px"><div id="wall"></div><div id="wallShade"></div></div>
+  <div id="iCard" class="glass">
+    <img id="iLogo" style="left:340px;top:92px;width:220px;height:220px">
+    <div class="c" id="iBrand" style="top:352px;font-size:62px;font-weight:600">খবরনামা</div>
+    <div class="c" id="iTop" style="top:452px;font-size:212px;font-weight:800;letter-spacing:-3px"></div>
+    <div class="c" id="iSub" style="top:688px;font-size:66px;font-weight:600">এই মুহূর্তের সেরা সংবাদ</div>
+    <div class="c" id="iDate" style="top:792px;font-size:38px;font-weight:500;color:rgba(255,255,255,.82)"></div>
+  </div>
+  <div id="oCard" class="glass">
+    <img id="oLogo" style="left:350px;top:88px;width:200px;height:200px">
+    <div class="c" id="o1" style="top:346px;font-size:74px;font-weight:700">বিস্তারিত খবর পড়ুন</div>
+    <div class="c" id="o2" style="top:456px;font-size:56px;font-weight:600;color:#ffd9dc">khobornama.info.bd</div>
+    <div class="c" id="o3" style="top:592px;font-size:40px;font-weight:500;color:rgba(255,255,255,.86)"></div>
+    <div id="follow"><div>ফলো করুন</div><div class="done">ধন্যবাদ</div></div>
+    <div id="ripple"></div>
+  </div>
+  <div id="island" class="glass"><div class="in"><div class="l"><img id="isLogo"><span class="bn">খবরনামা</span></div><span class="r" id="isR"></span></div></div>
+  <div id="flash"></div>
+</div>
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const N = D.slides.length, S = D.slide, I = D.intro, END = I + N * S, TOTAL = END + D.outro;
+const LEAD = D.lead;               // a transition starts LEAD seconds before the beat it lands on
+const cut = i => I + i * S;        // slide i lands on this beat (i === N is the outro)
+const bn = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+
+/* ---------- motion maths ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, p) => a + (b - a) * p;
+const span = (t, a, d) => clamp((t - a) / d);
+const outQ = p => 1 - Math.pow(1 - p, 4);
+const inOut = p => p < .5 ? 8 * p ** 4 : 1 - Math.pow(-2 * p + 2, 4) / 2;
+// iOS-style spring: response = seconds, damp = damping ratio (<1 overshoots a little)
+function spring(t, response = .5, damp = .8) {
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / response, wd = w * Math.sqrt(1 - damp * damp);
+  return 1 - Math.exp(-damp * w * t) * (Math.cos(wd * t) + damp * w / wd * Math.sin(wd * t));
+}
+const show = (el, on) => el.classList.toggle('hide', !on);
+function reveal(el, t, at, dy = 40, bl = 18) {
+  const p = spring(t - at, .55, .86), o = clamp((t - at) / .22);
+  el.style.opacity = o;
+  el.style.transform = `translateY(${(1 - p) * dy}px)`;
+  const b = (1 - clamp(p)) * bl;
+  el.style.filter = b > .3 ? `blur(${b.toFixed(2)}px)` : 'none';
+}
+
+/* ---------- build ---------- */
+const nodes = D.slides.map((s, i) => {
+  const amb = new Image(); amb.src = s.amb; amb.className = 'amb'; $('ambs').append(amb);
+  const ph = document.createElement('div'); ph.className = 'photo';
+  ph.innerHTML = `<img><div class="sheen"></div><div class="edge"></div><div class="dim"></div>`;
+  ph.children[0].src = s.photo; const tilt = document.createElement('div'); tilt.className = 'tilt'; tilt.append(ph); $('persp').append(tilt);
+
+  const copy = document.createElement('div'); copy.className = 'copy';
+  const chips = document.createElement('div'); chips.className = 'chips';
+  const cat = document.createElement('div'); cat.className = 'cat'; cat.append(s.category);
+  const src = document.createElement('div'); src.className = 'src';
+  if (s.logo) { const im = new Image(); im.src = s.logo; src.append(im); } else src.append(s.source);
+  chips.append(cat, src);
+  const head = document.createElement('div'); head.className = 'head';
+  const words = s.title.trim().split(/\s+/).map(w => { const e = document.createElement('span'); e.textContent = w; return e; });
+  words.forEach((w, k) => { if (k) head.append(' '); head.append(w); });
+  copy.append(chips, head); $('card').append(copy);
+
+  const num = document.createElement('div'); num.className = 'd'; num.textContent = bn(String(i + 1).padStart(2, '0')); $('badge').append(num);
+  const seg = document.createElement('i'); const fill = document.createElement('b'); seg.append(fill); $('segs').append(seg);
+  return { amb, ph, tilt, img: ph.children[0], sheen: ph.children[1], dim: ph.children[3], copy, chips, head, words, num, fill, h: 0 };
+});
+['iLogo', 'oLogo', 'isLogo'].forEach(k => $(k).src = D.logo);
+$('iTop').textContent = `শীর্ষ ${bn(N)}`; $('iDate').textContent = D.dateLabel; $('isR').textContent = D.timeLabel;
+$('o3').textContent = `প্রতি ৬ ঘণ্টায় শীর্ষ ${bn(N)} সংবাদ`;
+$('site').textContent = 'khobornama.info.bd';
+const wall = [];
+for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) {
+  const im = new Image(); im.src = D.slides[(r * 4 + c * 3 + r) % N].photo; $('wall').append(im);
+  wall.push({ im, r, c });
+}
+
+function lensMap(w, h, r, depth) {   // edge-refraction map: pixels bend inward near the rim, centre stays flat
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), im = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const qx = Math.abs(x + .5 - w / 2) - (w / 2 - r), qy = Math.abs(y + .5 - h / 2) - (h / 2 - r);
+    const ax = Math.max(qx, 0), ay = Math.max(qy, 0), len = Math.hypot(ax, ay) || 1;
+    const d = r - (qx > 0 || qy > 0 ? len : Math.max(qx, qy));
+    const k = Math.pow(1 - clamp(d / depth), 2.2);
+    const nx = qx > 0 ? ax / len * Math.sign(x - w / 2) : 0, ny = qy > 0 ? ay / len * Math.sign(y - h / 2) : 0;
+    const o = (y * w + x) * 4;
+    im.data[o] = 128 - nx * k * 127; im.data[o + 1] = 128 - ny * k * 127; im.data[o + 2] = 128; im.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return cv.toDataURL();
+}
+
+window.ready = (async () => {
+  await document.fonts.load('700 60px Anek', 'খবর'); await document.fonts.load('800 60px Anek', '০১');
+  await document.fonts.ready;
+  $('lensWipeMap').setAttribute('href', lensMap(150, 874, 75, 60));
+  $('wipe').style.backdropFilter = 'blur(3px) url(#lensWipe) saturate(150%) brightness(1.12)';
+  $('wipe').style.background = 'linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,.03) 40%, rgba(255,255,255,.14))';
+  await Promise.all([...document.images].map(im => im.decode().catch(() => 0)));
+  for (const n of nodes) {           // largest size that keeps the headline within 3 lines (4 for very long ones)
+    for (let fs = 74; fs >= 50; fs -= 2) {
+      n.head.style.fontSize = fs + 'px';
+      const lines = Math.round(n.head.offsetHeight / (fs * 1.24));
+      if (lines <= (fs > 58 ? 3 : 4)) break;
+    }
+    n.h = 40 + n.copy.offsetHeight + 44;
+  }
+  return { total: TOTAL, fontOk: document.fonts.check('700 60px Anek', 'খবর') };
+})();
+
+/* ---------- transitions: how the photo leaves (p) and arrives (q), each 0..1+ ---------- */
+const KINDS = D.kinds;
+function photoState(i, t) {
+  const st = { x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, o: 1, dim: 0, bx: 0, by: 0, bl: 0, clip: '', front: true };
+  const a = t - (cut(i) - LEAD);
+  const kin = KINDS[i];
+  const vel = f => (f(a + .008) - f(a - .008)) / .016;      // speed drives directional motion blur
+  if (kin === 'push')  { const f = u => spring(u, .62, .84); st.x = (1 - f(a)) * 1120; st.ry = -(1 - f(a)) * 38; st.bx = Math.abs(vel(f)) * 5.5; }
+  if (kin === 'pull')  { const f = u => spring(u, .62, .84); st.x = -(1 - f(a)) * 1120; st.ry = (1 - f(a)) * 38; st.bx = Math.abs(vel(f)) * 5.5; }
+  if (kin === 'lift')  { const f = u => spring(u, .64, .82); st.y = (1 - f(a)) * 1300; st.rx = -(1 - f(a)) * 24; st.by = Math.abs(vel(f)) * 5; }
+  if (kin === 'zoom')  { const q = spring(a - .04, .56, .8); st.s = mix(.74, 1, q); st.o = clamp(a / .10); st.bl = (1 - clamp(q)) * 12; st.front = false; }
+  if (kin === 'wipe')  { const q = inOut(span(a, 0, .72)); st.clip = `inset(0 0 0 ${(1 - q) * 100}% round 60px)`; st.s = mix(1.05, 1, q); }
+  const b = t - (cut(i + 1) - LEAD);
+  if (b > 0) {
+    const k = i + 1 < N ? KINDS[i + 1] : 'zoom';
+    if (k === 'push' || k === 'pull') { const p = spring(b, .62, .9), d = k === 'push' ? -1 : 1; st.x += d * p * 420; st.ry -= d * p * 26; st.z = -p * 620; st.o *= 1 - clamp((b - .12) / .3); st.dim = p * .6; }
+    if (k === 'lift') { const p = spring(b, .64, .9); st.s *= mix(1, .86, p); st.y -= p * 70; st.dim = p * .7; st.o *= 1 - clamp((b - .34) / .2); }
+    if (k === 'zoom') { const p = Math.pow(span(b, 0, .42), 2.2); st.s *= mix(1, 1.75, p); st.bl = p * 26; st.o *= 1 - clamp((b - .12) / .20); }
+    if (k === 'wipe') { const p = inOut(span(b, 0, .72)); st.s *= mix(1, .97, p); st.dim = p * .35; }
+  }
+  return st;
+}
+
+/* ---------- draw ---------- */
+window.seek = t => {
+  const inMain = t > I - LEAD, inOutro = t > END - LEAD;
+  const idx = clamp(Math.floor((t - I + LEAD) / S), 0, N - 1);
+  const live = i => t > cut(i) - LEAD && t < cut(i + 1) + .5;
+  document.documentElement.style.setProperty('--rim', (300 + 26 * Math.sin(t * 1.1) + 60 * spring(t - cut(idx) + LEAD, .9, .9)) + 'deg');
+
+  /* photos + ambient */
+  let blurSet = false;
+  nodes.forEach((n, i) => {
+    const on = live(i) && inMain;
+    show(n.tilt, on); show(n.amb, on || (i === 0 && !inMain));
+    show(n.copy, on); show(n.num, on);
+    const local = t - cut(i) + LEAD;
+    n.fill.style.transform = `scaleX(${clamp((t - cut(i)) / S)})`;
+    if (!on) return;
+    n.amb.style.opacity = i === 0 ? 1 : inOut(span(local, 0, .6));
+    n.amb.style.transform = `translate(${Math.sin(t * .5 + i) * 46}px, ${Math.cos(t * .4 + i) * 46}px) scale(1.06)`;
+    const s = photoState(i, t), e = n.tilt.style;
+    const fx = Math.sin(t * .9 + i) * 1.5, fy = Math.cos(t * .75 + i) * 1.1;  // barely-there float
+    e.transform = `translate3d(${s.x}px, ${s.y}px, ${s.z}px) rotateX(${s.rx + fy}deg) rotateY(${s.ry + fx}deg) scale(${s.s})`;
+    e.opacity = s.o; n.ph.style.clipPath = s.clip || 'none';
+    e.zIndex = KINDS[i] === 'zoom' ? 100 - i : 100 + i;
+    if (i > 0 && KINDS[i] === 'zoom' && t > cut(i) + .4) e.zIndex = 100 + i;
+    if (s.bx + s.by > .8 && !blurSet) { $('mbg').setAttribute('stdDeviation', `${Math.min(s.bx, 34).toFixed(1)} ${Math.min(s.by, 34).toFixed(1)}`); e.filter = 'url(#mb)'; blurSet = true; }
+    else e.filter = s.bl > .4 ? `blur(${s.bl.toFixed(1)}px)` : 'none';
+    n.dim.style.opacity = s.dim;
+    const k = local / (S + 1), dir = i % 4;                                    // Ken Burns, four headings
+    const zoom = dir % 2 ? mix(1.17, 1.05, k) : mix(1.05, 1.17, k);
+    n.img.style.transform = `translate(${[-1, 1, 1, -1][dir] * mix(-14, 14, k)}px, ${[1, 1, -1, -1][dir] * mix(-9, 9, k)}px) scale(${zoom})`;
+    n.sheen.style.transform = `translateX(${mix(-500, 1250, inOut(span(local, .42, .95)))}px) skewX(-18deg)`;
+  });
+
+  /* liquid glass bar that carries the wipe */
+  const wi = [idx, idx + 1].find(i => i < N && KINDS[i] === 'wipe' && t > cut(i) - LEAD - .02 && t < cut(i) - LEAD + .74);
+  show($('wipe'), wi !== undefined);
+  if (wi !== undefined) {
+    const p = span(t, cut(wi) - LEAD, .72), q = inOut(p);
+    const v = Math.sin(Math.PI * p);
+    $('wipe').style.left = (1036 - 992 * q - 75) + 'px';
+    $('wipe').style.opacity = clamp(p / .12) * clamp((1 - p) / .12);
+    $('wipe').style.transform = `scaleX(${.8 + v * .5}) scaleY(${1 + v * .025})`;
+  }
+
+  /* chrome in / out */
+  const cin = spring(t - (I - LEAD + .06), .62, .78), cout = spring(t - (END - LEAD), .5, .92);
+  const chrome = inMain && cout < .995;
+  ['main', 'badge', 'card', 'site', 'segs'].forEach(k => show($(k), k === 'main' ? inMain && t < END + .4 : chrome));
+  $('photoShadow').style.opacity = clamp(cin) * (1 - clamp(cout));
+  const kick = clamp(1 - Math.abs(t - cut(idx)) / .30);                        // small squash as each story lands
+  if (chrome) {
+    const u = t - cut(idx) + LEAD;
+    const prevH = idx > 0 ? nodes[idx - 1].h : nodes[idx].h * .55;
+    const h = mix(prevH, nodes[idx].h, spring(u - .04, .56, .70));             // card morphs between stories
+    const c = $('card').style;
+    c.height = h + 'px';
+    c.opacity = clamp(cin * 1.6) * (1 - clamp(cout));
+    c.transform = `translateY(${(1 - cin) * 520 + cout * 520}px) scale(${1 - .018 * Math.sin(Math.PI * kick) }, 1)`;
+    nodes.forEach((n, i) => {
+      if (!live(i)) return;
+      const inn = t - cut(i) + LEAD - .10, out = i + 1 < N ? span(t, cut(i + 1) - LEAD, .20) : 0;
+      n.copy.style.opacity = 1 - out;
+      n.copy.style.transform = `translateY(${-out * out * 46}px)`;
+      n.copy.style.filter = out > .02 ? `blur(${(out * 16).toFixed(1)}px)` : 'none';
+      reveal(n.chips, inn, 0, 26, 12);
+      const step = Math.min(.034, .26 / n.words.length);
+      n.words.forEach((w, k) => reveal(w, inn, .04 + k * step, 44, 14));
+      const r = spring(t - cut(i) + LEAD - .06, .55, .76), ro = i + 1 < N ? spring(t - cut(i + 1) + LEAD - .06, .55, .9) : 0;
+      n.num.style.transform = `translateY(${(1 - r) * 150 - ro * 150}px) rotateX(${(1 - r) * -50 + ro * 50}deg)`;
+    });
+    const bs = $('badge').style, pop = 1 + .10 * Math.sin(Math.PI * clamp((u - .1) / .42));
+    bs.opacity = clamp(cin) * (1 - clamp(cout));
+    bs.transform = `translate(${Math.sin(t * .9) * 5}px, ${Math.cos(t * .8) * 5}px) scale(${mix(.4, 1, cin) * pop * (1 - cout * .4)})`;
+    $('site').style.opacity = clamp(cin) * (1 - clamp(cout));
+    $('site').style.transform = `translate(-50%, ${(1 - cin) * 160 + cout * 160}px)`;
+    $('segs').style.opacity = clamp(cin) * (1 - clamp(cout));
+  }
+  const isl = $('island');
+  show(isl, chrome);
+  if (chrome) {
+    const iw = mix(mix(150, 700, cin), 150, cout) + 26 * Math.sin(Math.PI * kick);
+    isl.style.width = iw + 'px';
+    isl.style.transform = `translate(-50%, ${(1 - cin) * -290 - cout * 290}px)`;
+    $('isR').style.opacity = clamp((cin - .8) * 6);
+  }
+
+  /* intro / outro share the photo wall */
+  const intro = t < I + .45, outro = t > END - LEAD;
+  show($('wallBox'), intro || outro);
+  if (intro || outro) {
+    const o = outro ? t - END + LEAD : t, leave = outro ? 0 : span(t, I - LEAD, .46);
+    const push = Math.pow(leave, 2.4);
+    $('wallBox').style.opacity = outro ? inOut(span(o, 0, .5)) : 1 - clamp((leave - .25) / .6);
+    const zs = outro ? mix(1.35, 1.0, outQ(span(o, 0, 1.4))) : mix(1.22, 1.0, outQ(span(o, 0, 1.6))) + push * 1.5;
+    $('wall').style.transform = `translate(-50%, -50%) rotateX(20deg) rotateZ(-14deg) scale(${zs})`;
+    wall.forEach(w => { const d = w.c % 2 ? 1 : -1;
+      w.im.style.left = (w.c * 425) + 'px'; w.im.style.top = (w.r * 325 + 40 + d * (o * 92 - 90)) + 'px'; });
+  }
+  show($('iCard'), t < I + .3);
+  if (t < I + .3) {
+    // Starts already on screen, because Facebook may use the first frame as the cover
+    const a = t + .46, p = spring(a, .7, .74), x = Math.pow(span(t, I - LEAD - .06, .34), 2);
+    $('iCard').style.transform = `translateY(${(1 - p) * 180}px) scale(${mix(.86, 1, p) + x * .55})`;
+    $('iCard').style.opacity = clamp(a / .15) * (1 - clamp(x * 1.5));
+    const lp = spring(a - .06, .6, .62);
+    $('iLogo').style.transform = `scale(${lp}) rotate(${(1 - lp) * -24}deg)`;
+    reveal($('iBrand'), a, .12); reveal($('iTop'), a, .20, 90, 26); reveal($('iSub'), a, .42); reveal($('iDate'), a, .54);
+  }
+  show($('oCard'), outro);
+  if (outro) {
+    const o = t - END + LEAD, p = spring(o - .1, .66, .76);
+    $('oCard').style.transform = `translateY(${(1 - p) * 620}px) scale(${mix(.8, 1, p)})`;
+    $('oCard').style.opacity = clamp((o - .08) / .2);
+    const lp = spring(o - .24, .6, .62);
+    $('oLogo').style.transform = `scale(${lp}) rotate(${(1 - lp) * -24}deg)`;
+    reveal($('o1'), o, .34); reveal($('o2'), o, .44); reveal($('o3'), o, .54);
+    const tap = t - END - D.tap, press = Math.sin(Math.PI * clamp((tap + .12) / .26));
+    const fp = spring(o - .6, .55, .7);
+    $('follow').style.transform = `scale(${fp * (1 - .09 * press + .03 * Math.sin(Math.max(0, o - 1) * 5) * (tap < -.12 ? 1 : 0))})`;
+    $('follow').children[1].style.clipPath = `circle(${outQ(span(tap, 0, .5)) * 290}px at 50% 50%)`;
+    const rp = outQ(span(tap, 0, .75)), rs = $('ripple').style;
+    show($('ripple'), tap > 0 && rp < 1);
+    rs.width = rs.height = (180 + rp * 760) + 'px'; rs.left = (450 - 90 - rp * 380) + 'px'; rs.top = (790 - 90 - rp * 380) + 'px'; rs.opacity = (1 - rp) * .7;
+  }
+  const f = Math.max(0, .30 * (1 - Math.abs(t - I + .05) / .16));
+  $('flash').style.opacity = f; show($('flash'), f > .004);
+};
+</script>
+</body>
+</html>
