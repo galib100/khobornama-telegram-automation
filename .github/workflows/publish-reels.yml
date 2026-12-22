@@ -1,0 +1,67 @@
+name: Khobornama 6-Hourly Top 20 Reels Publisher
+
+on:
+  schedule:
+    # Runs every 6 hours (4 times a day: 00:05, 06:05, 12:05, 18:05 UTC)
+    - cron: "5 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test run (generates video only, does not upload to Facebook)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khobornama-reels-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish-reels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install FFmpeg & Bengali fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core || true
+
+      - name: Generate and publish Top 20 Reels
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL || vars.API_BASE_URL }}
+          NEWS_ENDPOINT: ${{ secrets.NEWS_ENDPOINT || vars.NEWS_ENDPOINT }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID || vars.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN || vars.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REELS_NEWS_COUNT: "20"
+          REELS_SLIDE_DURATION: "2.3"
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && (inputs.dry_run == true || inputs.dry_run == 'true')) && 'true' || 'false' }}
+        run: python publish_reels.py
+
+      - name: Commit updated Reels state
+        if: success()
+        run: |
+          if git diff --quiet -- data/; then
+            echo "No state changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/posted_reels.json
+          git commit -m "chore: update reels publication state [skip ci]"
+          git pull --rebase origin main || true
+          git push

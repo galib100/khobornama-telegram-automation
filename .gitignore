@@ -6,3 +6,4 @@ venv/
 *.tmp.html
 .DS_Store
 demo_forc_card_gen/output/card_*.png
+demo_forc_card_gen/output/*.mp4

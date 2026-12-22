@@ -47,9 +47,9 @@ def get_browser_path():
             return p
     return None
 
-def image_to_base64(url_or_path, timeout=10):
+def fetch_image_bytes(url_or_path, timeout=10):
     if not url_or_path:
-        return ""
+        return None, ""
     try:
         if str(url_or_path).startswith(("http://", "https://")):
             headers = {
@@ -65,29 +65,37 @@ def image_to_base64(url_or_path, timeout=10):
                 ct = r.headers.get("content-type", "").split(";")[0].strip().lower()
                 if not ct.startswith("image/"):
                     logger.warning(f"Non-image content-type ({ct}) for {url_or_path}")
-                    return ""
-                b64 = base64.b64encode(r.content).decode("utf-8")
-                return f"data:{ct};base64,{b64}"
+                    return None, ""
+                return r.content, ct
             logger.warning(f"Image fetch returned HTTP {r.status_code} for {url_or_path}")
         else:
             path = Path(url_or_path)
             if path.exists():
                 ext = path.suffix.lower().lstrip(".")
                 mime = "image/png" if ext == "png" else ("image/jpeg" if ext in ("jpg", "jpeg") else "image/webp")
-                b64 = base64.b64encode(path.read_bytes()).decode("utf-8")
-                return f"data:{mime};base64,{b64}"
+                return path.read_bytes(), mime
     except Exception as e:
         logger.warning(f"Failed to fetch image {url_or_path}: {e}")
+    return None, ""
+
+
+def image_to_base64(url_or_path, timeout=10):
+    data, ct = fetch_image_bytes(url_or_path, timeout=timeout)
+    if data and ct:
+        b64 = base64.b64encode(data).decode("utf-8")
+        return f"data:{ct};base64,{b64}"
     return ""
 
-def render_html_to_image(html_str, output_path, width=1080, height=1140):
+
+def render_html_to_image(html_str, output_path, width=1080, height=1140, transparent=False):
     browser = get_browser_path()
     if not browser:
         raise RuntimeError("Neither Microsoft Edge nor Google Chrome found for headless rendering.")
-    
+
+    output_path = Path(output_path)
     tmp_html = output_path.with_suffix(".tmp.html")
     tmp_html.write_text(html_str, encoding="utf-8")
-    
+
     # On Windows, headless Chromium window-size includes ~24px width and ~93px height
     # of non-client window frame. On Linux/macOS, window-size matches viewport directly.
     if sys.platform == "win32":
@@ -96,7 +104,7 @@ def render_html_to_image(html_str, output_path, width=1080, height=1140):
     else:
         win_w = width
         win_h = height
-    
+
     cmd = [
         browser,
         "--headless=new",
@@ -105,20 +113,24 @@ def render_html_to_image(html_str, output_path, width=1080, height=1140):
         "--disable-setuid-sandbox",
         "--hide-scrollbars",
         f"--window-size={win_w},{win_h}",
-        f"--screenshot={output_path.resolve()}",
-        f"{tmp_html.resolve()}"
     ]
+    if transparent:
+        cmd.append("--default-background-color=00000000")
+    cmd.extend([
+        f"--screenshot={output_path.resolve()}",
+        f"{tmp_html.resolve()}",
+    ])
     res = subprocess.run(cmd, capture_output=True, text=True)
     if tmp_html.exists():
         tmp_html.unlink()
-        
+
     if res.returncode != 0 or not output_path.exists():
         raise RuntimeError(f"Rendering failed (code {res.returncode}): {res.stderr}")
-    
+
     # Crop to exact viewport dimensions (removes any frame bleed)
     with Image.open(output_path) as im:
         if im.size != (width, height):
             cropped = im.crop((0, 0, width, height))
             cropped.save(output_path)
-            
+
     return output_path
